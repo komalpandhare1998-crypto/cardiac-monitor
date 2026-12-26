@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cardiac Monitor Clinic</title>
+<style>
+:root{--bg:#f3f7f8;--card:#fff;--ink:#132a33;--line:#c9d8dd;--brand:#0b5d6b;--alert:#b3261e;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c21;--card:#172a31;--ink:#e4eef1;--line:#31484f;--brand:#5cc3d1;--alert:#ff8a80;--on:#07161a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px;border-bottom:3px solid var(--brand);background:var(--card)}
+header h1{font-size:18px;margin:0 auto 0 0}
+main{padding:20px;max-width:1100px;margin:auto}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}
+button.primary,button[aria-current=page]{background:var(--brand);color:var(--on);border-color:var(--brand)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;background:var(--card);padding:16px;border:1px solid var(--line);margin-bottom:20px}
+label{display:grid;gap:4px}
+form button{align-self:end}
+#login,#signup{grid-template-columns:1fr;max-width:340px;margin:60px auto}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th button{border:0;padding:0;font-weight:600;background:none}
+.alert{color:var(--alert);font-weight:600}
+.msg{grid-column:1/-1;margin:0;color:var(--alert)}
+.tools{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form id="login" novalidate>
+  <h1>Cardiac Monitor Clinic</h1>
+  <label>Username<input id="username" autocomplete="off"></label>
+  <label>Password<input id="password" type="password"></label>
+  <button class="primary" id="loginBtn">Log in</button>
+  <p class="msg" id="loginMsg" role="alert"></p>
+  <p id="signupDone" role="status"></p>
+  <button type="button" id="showSignupBtn">New user? Sign up</button>
+</form>
+
+<form id="signup" novalidate hidden>
+  <h1>Create physician account</h1>
+  <label>Full name<input id="fullName"></label>
+  <label>Username<input id="newUsername" autocomplete="off"></label>
+  <label>Password<input id="newPassword" type="password"></label>
+  <label>Confirm password<input id="confirmPassword" type="password"></label>
+  <button class="primary" id="signupBtn">Sign up</button>
+  <button type="button" id="backToLoginBtn">Back to log in</button>
+  <p class="msg" id="signupMsg" role="alert"></p>
+</form>
+
+<div id="app" hidden>
+<header>
+  <h1>Cardiac Monitor Clinic</h1>
+  <button id="nav-transmissions" data-page="transmissions">Transmissions</button>
+  <button id="nav-patients" data-page="patients">Patients</button>
+  <button id="nav-devices" data-page="devices">Implanted devices</button>
+  <button id="logoutBtn">Log out</button>
+</header>
+<main>
+  <h2 id="pageTitle"></h2>
+  <p id="status" role="status"></p>
+
+  <form id="patientForm" data-view="patients" novalidate>
+    <label>Patient ID<input id="patientId" placeholder="P1003"></label>
+    <label>Name<input id="name"></label>
+    <label>Age<input id="age" inputmode="numeric"></label>
+    <label>Phone (10 digits)<input id="phone" inputmode="numeric"></label>
+    <label>Address<input id="address"></label>
+    <button class="primary" id="addPatientBtn">Add patient</button>
+    <p class="msg" id="patientMsg" role="alert"></p>
+  </form>
+
+  <form id="deviceForm" data-view="devices" novalidate>
+    <label>Patient<select id="devicePatient"></select></label>
+    <label>Serial number<input id="serial" placeholder="SN10003"></label>
+    <label>Model number<select id="model"><option value="">Select model</option><option>CM-100</option><option>CM-200</option><option>CM-300</option></select></label>
+    <label>Enrollment date<input id="enrolled" type="date"></label>
+    <button class="primary" id="addDeviceBtn">Add device</button>
+    <p class="msg" id="deviceMsg" role="alert"></p>
+  </form>
+
+  <div class="tools">
+    <input id="search" type="search" placeholder="Search this table" aria-label="Search this table">
+    <button id="resetBtn">Reset sample data</button>
+  </div>
+  <div class="wrap"><table id="dataTable"><thead></thead><tbody></tbody></table></div>
+</main>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+const seed=()=>({
+ patients:[{patientId:"P1001",name:"Asha Rao",age:62,phone:"9000000001",address:"12 Sample Road"},
+           {patientId:"P1002",name:"Vikram Shah",age:55,phone:"9000000002",address:"4 Demo Street"}],
+ devices:[{serial:"SN10001",model:"CM-100",patientId:"P1001",enrolled:"2026-10-05"},
+          {serial:"SN10002",model:"CM-200",patientId:"P1002",enrolled:"2026-11-18"}],
+ tx:[{id:"T1",time:"2026-12-24 09:15",serial:"SN10001",type:"Scheduled",hr:72,rhythm:"Normal sinus",status:"New"},
+     {id:"T2",time:"2026-12-25 22:40",serial:"SN10002",type:"Alert",hr:148,rhythm:"Atrial fibrillation",status:"New"},
+     {id:"T3",time:"2026-12-26 07:05",serial:"SN10001",type:"Patient-initiated",hr:44,rhythm:"Bradycardia",status:"New"}]
+});
+let db;
+try{db=JSON.parse(localStorage.getItem("cardiacDb"))}catch(e){}
+db=db||seed();
+db.users=db.users||[];
+const save=()=>{try{localStorage.setItem("cardiacDb",JSON.stringify(db))}catch(e){}};
+
+const patient=id=>db.patients.find(p=>p.patientId===id)||{};
+const views={
+ transmissions:{title:"Transmissions",cols:{time:"Received",name:"Patient",patientId:"Patient ID",serial:"Serial no.",type:"Type",hr:"Heart rate",rhythm:"Rhythm",status:"Status"},
+  rows:()=>db.tx.map(t=>{const d=db.devices.find(d=>d.serial===t.serial);return{...t,patientId:d.patientId,name:patient(d.patientId).name}}),sort:["time",-1]},
+ patients:{title:"Patients",cols:{patientId:"Patient ID",name:"Name",age:"Age",phone:"Phone",address:"Address"},rows:()=>db.patients,sort:["patientId",1]},
+ devices:{title:"Implanted devices",cols:{name:"Patient",patientId:"Patient ID",serial:"Serial no.",model:"Model no.",enrolled:"Enrollment date"},
+  rows:()=>db.devices.map(d=>({...d,name:patient(d.patientId).name})),sort:["enrolled",-1]}
+};
+let page="transmissions",sortKey,sortDir,timer;
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+ const v=views[page],q=$("search").value.trim().toLowerCase();
+ const rows=v.rows().filter(r=>Object.keys(v.cols).some(k=>String(r[k]).toLowerCase().includes(q)))
+  .sort((a,b)=>String(a[sortKey]).localeCompare(String(b[sortKey]),undefined,{numeric:true})*sortDir);
+ const tx=page==="transmissions";
+ document.querySelector("thead").innerHTML="<tr>"+Object.entries(v.cols).map(([k,l])=>`<th aria-sort="${k===sortKey?(sortDir>0?"ascending":"descending"):"none"}"><button id="sort-${k}" data-sort="${k}">${l}${k===sortKey?(sortDir>0?" ▲":" ▼"):""}</button></th>`).join("")+(tx?"<th>Action</th>":"")+"</tr>";
+ document.querySelector("tbody").innerHTML=rows.map(r=>`<tr data-testid="row-${esc(tx?r.id:page==="patients"?r.patientId:r.serial)}">`+
+  Object.keys(v.cols).map(k=>`<td data-col="${k}" class="${tx&&r.type==="Alert"&&k==="type"?"alert":""}">${esc(r[k])}</td>`).join("")+
+  (tx?`<td>${r.status==="New"?`<button data-review="${r.id}">Mark reviewed</button>`:""}</td>`:"")+"</tr>").join("")
+  ||'<tr><td colspan="9">No records found</td></tr>';
+}
+
+function show(p){
+ clearTimeout(timer);page=p;[sortKey,sortDir]=views[p].sort;
+ $("pageTitle").textContent=views[p].title;$("search").value="";
+ document.querySelectorAll("[data-view]").forEach(e=>e.hidden=e.dataset.view!==p);
+ document.querySelectorAll("[data-page]").forEach(b=>b.dataset.page===p?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+ document.querySelectorAll(".msg").forEach(m=>m.textContent="");
+ $("devicePatient").innerHTML='<option value="">Select patient</option>'+db.patients.map(x=>`<option value="${esc(x.patientId)}">${esc(x.patientId+" - "+x.name)}</option>`).join("");
+ $("enrolled").max=today();
+ if(p==="transmissions"){ // delay so you can practise explicit waits
+  document.querySelector("thead").innerHTML=document.querySelector("tbody").innerHTML="";
+  $("status").textContent="Loading transmissions...";
+  timer=setTimeout(()=>{$("status").textContent="";render()},1500);
+ }else{$("status").textContent="";render()}
+}
+
+$("login").onsubmit=e=>{
+ e.preventDefault();
+ const u=$("username").value.trim(),p=$("password").value;
+ if(!u||!p)return $("loginMsg").textContent="Enter username and password.";
+ if(!(u==="doctor"&&p==="Clinic@123")&&!db.users.some(x=>x.username===u.toLowerCase()&&x.password===p))return $("loginMsg").textContent="Invalid username or password.";
+ $("login").reset();$("loginMsg").textContent="";$("signupDone").textContent="";$("login").hidden=true;$("app").hidden=false;show("transmissions");
+};
+function authView(signup){
+ $("login").reset();$("signup").reset();
+ ["loginMsg","signupMsg","signupDone"].forEach(i=>$(i).textContent="");
+ $("login").hidden=signup;$("signup").hidden=!signup;
+}
+$("showSignupBtn").onclick=()=>authView(true);
+$("backToLoginBtn").onclick=()=>authView(false);
+$("signup").onsubmit=e=>{
+ e.preventDefault();
+ const n=$("fullName").value.trim(),u=$("newUsername").value.trim().toLowerCase(),p=$("newPassword").value,c=$("confirmPassword").value;
+ const err=!n||!u||!p||!c?"All fields are required."
+  :!/^[a-z0-9]{4,20}$/.test(u)?"Username must be 4 to 20 letters or digits."
+  :u==="doctor"||db.users.some(x=>x.username===u)?"Username already exists."
+  :!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(p)?"Password needs 8+ characters with upper case, lower case, a digit and a symbol."
+  :p!==c?"Passwords do not match.":"";
+ $("signupMsg").textContent=err;
+ if(err)return;
+ db.users.push({name:n,username:u,password:p});save();authView(false);
+ $("signupDone").textContent="Account created. Please log in.";
+};
+$("logoutBtn").onclick=()=>{clearTimeout(timer);$("app").hidden=true;$("login").hidden=false};
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>show(b.dataset.page));
+$("search").oninput=()=>{if(!$("status").textContent.startsWith("Loading"))render()};
+
+$("patientForm").onsubmit=e=>{
+ e.preventDefault();
+ const f={};["patientId","name","age","phone","address"].forEach(k=>f[k]=$(k).value.trim());
+ const err=Object.values(f).some(x=>!x)?"All fields are required."
+  :!/^P\d{4}$/.test(f.patientId)?"Patient ID must be P followed by 4 digits."
+  :db.patients.some(p=>p.patientId===f.patientId)?"Patient ID already exists."
+  :!/^\d{1,3}$/.test(f.age)||+f.age>120?"Age must be a whole number from 0 to 120."
+  :!/^\d{10}$/.test(f.phone)?"Phone must be 10 digits.":"";
+ $("patientMsg").textContent=err;
+ if(err)return;
+ db.patients.push({...f,age:+f.age});save();$("patientForm").reset();show("patients");
+ $("status").textContent="Patient added.";
+};
+
+$("deviceForm").onsubmit=e=>{
+ e.preventDefault();
+ const d={patientId:$("devicePatient").value,serial:$("serial").value.trim().toUpperCase(),model:$("model").value,enrolled:$("enrolled").value};
+ const err=Object.values(d).some(x=>!x)?"All fields are required."
+  :!/^SN\d{5}$/.test(d.serial)?"Serial number must be SN followed by 5 digits."
+  :db.devices.some(x=>x.serial===d.serial)?"Serial number already exists."
+  :d.enrolled>today()?"Enrollment date cannot be in the future.":"";
+ $("deviceMsg").textContent=err;
+ if(err)return;
+ db.devices.push(d);
+ db.tx.push({id:"T"+(db.tx.length+1),time:today()+" "+new Date().toTimeString().slice(0,5),serial:d.serial,type:"Enrollment",hr:75,rhythm:"Normal sinus",status:"New"});
+ save();$("deviceForm").reset();show("devices");$("status").textContent="Device added.";
+};
+
+document.querySelector("table").onclick=e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.sort){sortDir=b.dataset.sort===sortKey?-sortDir:1;sortKey=b.dataset.sort}
+ if(b.dataset.review){db.tx.find(t=>t.id===b.dataset.review).status="Reviewed";save()}
+ render();
+};
+$("resetBtn").onclick=()=>{db={...seed(),users:db.users};save();show(page)};
+</script>
+</body>
+</html>
